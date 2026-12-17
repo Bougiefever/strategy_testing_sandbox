@@ -1,5 +1,7 @@
 import pandas as pd
-
+import numpy as np
+from pathlib import Path
+from datetime import date, datetime
 
 def _align_series(nlv, cash=None, margin=None):
     nlv = nlv.sort_index().astype(float).dropna()
@@ -145,3 +147,26 @@ def portfolio_stats_options(nlv: pd.Series, trades: pd.DataFrame,
 
     return pd.Series(out)
 
+
+
+def get_constituents_by_date(sp_date: datetime) -> list[str]:
+    data_path = Path(r'D:\stock_data')
+    constituents_file = 'sp500_constituents.csv'
+
+    df = pd.read_csv(data_path / constituents_file, engine="pyarrow")
+    df['start_date'] = pd.to_datetime(df['start_date'])
+    df['end_date'] = pd.to_datetime(df['end_date'])
+    selected_tickers = []
+    for _, item in df.iterrows():
+        ticker = item['ticker']
+        start_date = item['start_date']
+        end_date = item['end_date']
+        #print(ticker, start_date, end_date)
+        if start_date > sp_date:
+            continue
+        if pd.notna(end_date):
+            if end_date < sp_date:
+                continue
+        selected_tickers.append(ticker)
+            
+    return selected_tickers

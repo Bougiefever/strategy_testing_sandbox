@@ -224,7 +224,7 @@ df_base['macd'], df_base['macd_signal'], df_base['macd_hist'] = talib.MACD(df_ba
 df_base['macd_prev'] = df_base['macd'].shift(1)
 
 start_date = df_lev.index[0] #datetime.datetime(2010, 4, 9)
-end_date = df_lev.index[-1]  #datetime.datetime(2026, 12, 31)
+end_date = df_lev.index[-1]  #datetime.datetime(2026, 7, 31)
 df_base = df_base[(df_base.index >= start_date) & (df_base.index <= end_date)]
 
 hard_stop_pct = 0.10

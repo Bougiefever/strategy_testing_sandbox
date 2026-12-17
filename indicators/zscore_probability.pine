@@ -1,0 +1,153 @@
+//@version=6
+// =============================================================================
+// Z-Score Probability -- bottom-panel indicator
+//
+// Port of the ThinkScript study by Steversteves (ThinkScript conversion by
+// sam4Cok/Samer800, 06/2023). Rewritten for TradingView.
+//
+// Translation notes:
+//   * ta.stdev() defaults to biased=true, i.e. POPULATION standard deviation.
+//     This already matches ThinkScript's StDev(), so no adjustment is needed.
+//     Do not pass biased=false unless you deliberately want sample stdev --
+//     that would shrink every z-score by ~sqrt(n/(n-1)) and shift band crossings.
+//   * ta.highest() includes the current bar, matching ThinkScript's Highest().
+//   * ta.sma() is the equivalent of ThinkScript's Average().
+//
+// Deliberate departures from the source (its band logic was display-only and
+// internally inconsistent, so it was not worth reproducing faithfully):
+//   * The source's neutral test `z >= 0.99 and z <= -0.99` is unsatisfiable and
+//     never fired. Removed.
+//   * The source's bands left [1,2) and (-2,-1] unassigned while [3, 3.01)
+//     matched two bands at once. Replaced with nearest-level highlighting, so
+//     exactly one row is ever active.
+//   * Sigma percentages are the accurate normal-CDF values rather than the
+//     source's rounded ones. NOTE these assume normality; index tick-bar closes
+//     have fatter tails, so read them as band labels, not real probabilities.
+// =============================================================================
+
+indicator("Z-Score Probability", shorttitle="Z-Score", overlay=false, precision=2)
+
+// ---------------------------------------------------------------- inputs ----
+grpCalc = "Calculation"
+lookback  = input.int(75, "Lookback Length", minval=2, group=grpCalc,
+     tooltip="Bars used for the price SMA and standard deviation. Default 75.")
+smaLength = input.int(14, "Z-SMA Length", minval=1, group=grpCalc,
+     tooltip="Bars for the SMA applied to the z-score, and the lookback for the rising/falling test.")
+
+grpDisp = "Display"
+showSma   = input.bool(true,  "Show Z-SMA",           group=grpDisp)
+showFills = input.bool(true,  "Shade sigma bands",    group=grpDisp)
+showZFill = input.bool(true,  "Shade z vs zero line", group=grpDisp)
+showTable = input.bool(true,  "Show sigma price table", group=grpDisp)
+tablePos  = input.string("Top Right", "Table position", group=grpDisp,
+     options=["Top Right", "Top Left", "Bottom Right", "Bottom Left", "Middle Right"])
+
+// ------------------------------------------------------------------ core ----
+basis = ta.sma(close, lookback)
+sd    = ta.stdev(close, lookback)          // population stdev -- matches StDev()
+z     = sd > 0 ? (close - basis) / sd : na
+zSma  = ta.sma(z, smaLength)
+
+// True when the z-SMA sits at a new smaLength-bar high (includes current bar).
+rising = not na(zSma) and zSma >= ta.highest(zSma, smaLength)
+
+// Sigma price levels, in price terms rather than z terms.
+lvl(float k) => basis + k * sd
+
+// Nearest sigma level to current z, clamped to [-3, 3]. Exactly one row of the
+// table highlights at a time.
+nearest = na(z) ? na : math.max(-3, math.min(3, math.round(z)))
+
+// ----------------------------------------------------------------- plots ----
+cUp   = color.new(#26a69a, 0)
+cDn   = color.new(#ef5350, 0)
+cSmaU = color.new(#26c6da, 0)
+cSmaD = color.new(#ab47bc, 0)
+
+pZ    = plot(z, "Z-Score", color = z >= 0 ? cUp : cDn, linewidth=1)
+pZero = plot(0, "Zero", color=color.new(color.gray, 40), display=display.none)
+plot(showSma ? zSma : na, "Z-SMA", color = rising ? cSmaU : cSmaD, linewidth=2)
+
+fill(pZ, pZero, color = not showZFill ? na : z >= 0 ? color.new(#26a69a, 82) : color.new(#ef5350, 82))
+
+// Reference lines and band shading.
+h3  = hline( 3, "+3 sigma", color=color.new(color.gray, 55), linestyle=hline.style_dotted)
+h2  = hline( 2, "+2 sigma", color=color.new(color.gray, 65), linestyle=hline.style_dotted)
+h1  = hline( 1, "+1 sigma", color=color.new(color.gray, 75), linestyle=hline.style_dotted)
+h0  = hline( 0, "Mean",     color=color.new(color.gray, 35), linestyle=hline.style_solid)
+hn1 = hline(-1, "-1 sigma", color=color.new(color.gray, 75), linestyle=hline.style_dotted)
+hn2 = hline(-2, "-2 sigma", color=color.new(color.gray, 65), linestyle=hline.style_dotted)
+hn3 = hline(-3, "-3 sigma", color=color.new(color.gray, 55), linestyle=hline.style_dotted)
+
+cOuter = showFills ? color.new(#ef5350, 88) : na
+cMid   = showFills ? color.new(#ffa726, 92) : na
+cInner = showFills ? color.new(#26a69a, 93) : na
+
+fill(h3,  h2,  color=cOuter, title="+2 to +3")
+fill(h2,  h1,  color=cMid,   title="+1 to +2")
+fill(h1,  hn1, color=cInner, title="-1 to +1")
+fill(hn1, hn2, color=cMid,   title="-2 to -1")
+fill(hn2, hn3, color=cOuter, title="-3 to -2")
+
+// ----------------------------------------------------------------- table ----
+tPos = switch tablePos
+    "Top Left"      => position.top_left
+    "Bottom Right"  => position.bottom_right
+    "Bottom Left"   => position.bottom_left
+    "Middle Right"  => position.middle_right
+    => position.top_right
+
+var table zTable = table.new(tPos, 3, 9, border_width=1,
+     frame_color=color.new(color.gray, 60), frame_width=1)
+
+// Accurate normal CDF values at each sigma level.
+pctFor(int k) =>
+    switch k
+        3  => "99.87%"
+        2  => "97.72%"
+        1  => "84.13%"
+        0  => "50.00%"
+        -1 => "15.87%"
+        -2 => "2.28%"
+        -3 => "0.13%"
+        => ""
+
+colFor(int k) =>
+    ak = math.abs(k)
+    ak >= 3 ? #ef5350 : ak == 2 ? #ffa726 : #26a69a
+
+if barstate.islast and showTable
+    bg   = color.new(color.black, 20)
+    dim  = color.new(color.gray, 25)
+
+    table.cell(zTable, 0, 0, "z", bgcolor=bg, text_color=color.white, text_size=size.small)
+    table.cell(zTable, 1, 0, "Price", bgcolor=bg, text_color=color.white, text_size=size.small)
+    table.cell(zTable, 2, 0, "CDF", bgcolor=bg, text_color=color.white, text_size=size.small)
+
+    for i = 0 to 6
+        k   = 3 - i                       // rows run +3 down to -3
+        row = i + 1
+        on  = not na(nearest) and nearest == k
+        tc  = on ? colFor(k) : dim
+        px  = lvl(k)
+        table.cell(zTable, 0, row, (k > 0 ? "+" : "") + str.tostring(k),
+             bgcolor=bg, text_color=tc, text_size=size.small)
+        table.cell(zTable, 1, row, na(px) ? "--" : str.tostring(px, format.mintick),
+             bgcolor=bg, text_color=tc, text_size=size.small)
+        table.cell(zTable, 2, row, pctFor(k),
+             bgcolor=bg, text_color=tc, text_size=size.small)
+
+    // Live readout -- the value you would record as context at a tip or entry.
+    table.cell(zTable, 0, 8, "now", bgcolor=bg, text_color=color.white, text_size=size.small)
+    table.cell(zTable, 1, 8, na(z) ? "--" : str.tostring(z, "#.00"),
+         bgcolor=bg, text_color = na(z) ? dim : z >= 0 ? cUp : cDn, text_size=size.small)
+    table.cell(zTable, 2, 8, na(sd) ? "--" : "sd " + str.tostring(sd, format.mintick),
+         bgcolor=bg, text_color=dim, text_size=size.small)
+
+// --------------------------------------------------------- data window ------
+// Hidden plots so z, z-SMA and sd appear in the Data Window and in chart data
+// exports -- this is how you pull the context columns out alongside your bars.
+plot(z,    "z (export)",    display=display.data_window)
+plot(zSma, "z_sma (export)", display=display.data_window)
+plot(sd,   "sd (export)",   display=display.data_window)
+plot(basis,"basis (export)", display=display.data_window)

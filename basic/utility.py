@@ -190,7 +190,7 @@ def print_report(ticker, trades, daily, strategy, frequency = 'daily'):
 
     # Calculate daily returns from portfolio value
     daily_returns = daily['portfolio_value'].pct_change().dropna()
-    invested_returns = daily_returns[daily['in_trade']]
+    invested_returns = daily_returns[daily[1:]['in_trade']]
     trading_days = 252
     risk_free_rate = 0.04
 
@@ -277,8 +277,8 @@ def print_report(ticker, trades, daily, strategy, frequency = 'daily'):
     gross_losses = sum(t['pnl'] for t in losers) if losers else 0
     profit_factor = abs(gross_wins / gross_losses) if gross_losses != 0 else float('inf')
 
-    avg_peak = np.mean([t['peak_gain_pct'] for t in closed_trades]) if closed_trades else 0
-    avg_dd = np.mean([t['max_drawdown_pct'] for t in closed_trades]) if closed_trades else 0
+    # avg_peak = np.mean([t['peak_gain_pct'] for t in closed_trades]) if closed_trades else 0
+    # avg_dd = np.mean([t['max_drawdown_pct'] for t in closed_trades]) if closed_trades else 0
 
     print(f"\n--- Trade Statistics ({n_closed} closed trades) ---")
     print(f"Total trades:        {n_trades} ({n_closed} closed, "
@@ -289,8 +289,8 @@ def print_report(ticker, trades, daily, strategy, frequency = 'daily'):
     print(f"Largest winner:      {largest_win:+.1%}")
     print(f"Largest loser:       {largest_loss:+.1%}")
     print(f"Profit factor:       {profit_factor:.2f}")
-    print(f"Avg peak gain:       {avg_peak:+.1%}")
-    print(f"Avg max drawdown:    {avg_dd:.1%}")
+    # print(f"Avg peak gain:       {avg_peak:+.1%}")
+    # print(f"Avg max drawdown:    {avg_dd:.1%}")
     print(f"Total P&L:           ${total_pnl:+,.0f}")
 
     # --- Exit reason breakdown ---
@@ -359,8 +359,8 @@ def print_report(ticker, trades, daily, strategy, frequency = 'daily'):
         'Largest winner': f'{largest_win:+.1%}',
         'Largest loser': f'{largest_loss:+.1%}',
         'Profit factor': f'{profit_factor:.2f}',
-        'Avg peak gain': f'{avg_peak:+.1%}',
-        'Avg max drawdown': f'{avg_dd:.1%}',
+        # 'Avg peak gain': f'{avg_peak:+.1%}',
+        # 'Avg max drawdown': f'{avg_dd:.1%}',
         'Total P&L': f'${total_pnl:+,.0f}'
     }
 

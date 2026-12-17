@@ -1,4 +1,16 @@
 {
+    "terminal.integrated.defaultProfile.windows": "Anaconda Prompt",
+
+    "terminal.integrated.profiles.windows": {
+        "Anaconda Prompt": {
+            "path": "C:\\Windows\\System32\\cmd.exe",
+            "args": [
+                "/K",
+                "C:\\ProgramData\\anaconda3\\Scripts\\activate.bat"
+            ],
+            "icon": "terminal"
+        }
+    },
     "python-envs.defaultEnvManager": "ms-python.python:conda",
     "python-envs.defaultPackageManager": "ms-python.python:conda"
 }

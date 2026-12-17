@@ -1,0 +1,24 @@
+{
+	"folders": [
+		{
+			"path": ".."
+		}
+	],
+	"settings": {},
+	"launch": {
+		"version": "0.2.0",
+		"configurations": [
+			"name": "Python: Currend {
+				"name": "Electron Main",
+				"program": "${workspaceFolder}/main.js",
+				"request": "launch",
+				"runtimeExecutable": "electron",
+				"skipFiles": [
+					"<node_internals>/**"
+				],
+				"type": "node"
+			},
+
+		]
+	}
+}

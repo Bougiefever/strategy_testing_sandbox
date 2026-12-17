@@ -1,6 +1,27 @@
 import pandas as pd
 import numpy as np
 
+def calculate_stoch_rsi(df, rsi_period=14, stoch_period=14, k_period=3, d_period=3, source='close'):
+   # 1. Calculate RSI
+   delta = df[source].diff()
+   gain = (delta.where(delta > 0, 0)).rolling(window=rsi_period).mean()
+   loss = (-delta.where(delta < 0, 0)).rolling(window=rsi_period).mean()
+
+   rs = gain / loss
+   rsi = 100 - (100 / (1 + rs))
+
+   # 2. Stochastic of RSI
+   lowest_rsi = rsi.rolling(window=stoch_period).min()
+   highest_rsi = rsi.rolling(window=stoch_period).max()
+
+   stoch_rsi = (rsi - lowest_rsi) / (highest_rsi - lowest_rsi) * 100
+
+   # 3. Smooth %K and %D (TradingView default settings)
+   k = stoch_rsi.rolling(window=k_period).mean()
+   d = k.rolling(window=d_period).mean()
+
+   return k, d
+
 def _align_series(nlv, cash=None, margin=None):
     nlv = nlv.sort_index().astype(float).dropna()
     idx = nlv.index
@@ -372,3 +393,5 @@ def print_report(ticker, trades, daily, strategy, frequency = 'daily'):
     }
 
     return pd.Series(portfolio_stats), pd.Series(trade_stats)
+
+

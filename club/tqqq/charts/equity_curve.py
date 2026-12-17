@@ -64,7 +64,7 @@ if __name__ == "__main__":
     # ── Load data ──
     #fn = r'D:\test_data\petrou\daily_QQQ_TQQQ.csv'
     #title = 'QQQ / TQQQ Weekly MACD Strategy — Equity Curve'
-    fn = r'D:\test_data\day_trading\spx_trade\daily_6.csv'
-    title = 'SPX PCS 0DTE Trade — Equity Curve'
+    fn = r'D:\test_data\day_trading\spx_low_delta\daily_balance_4.0_delta.csv'
+    title = 'SPX Low Delta (0.02) Long Put — Equity Curve'
     df = pd.read_csv(fn, parse_dates=['date'])
     equity_curve(df, title)
